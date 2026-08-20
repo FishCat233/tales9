@@ -9,7 +9,7 @@ The smallest unit of the world, a cube that can be terrain, structure, or resour
 _Avoid_: Block, cube, cell
 
 **Chunk**:
-A fixed-size group of voxels (e.g., 16×16×16). The world is generated, loaded, meshed, and stored in chunks.
+A fixed-size group of voxels (16×64×16 — full world height). The world is generated, loaded, meshed, and stored in chunks.
 _Avoid_: Section, region, area
 
 **Biome**:
