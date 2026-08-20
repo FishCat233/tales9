@@ -1,49 +1,25 @@
 # Tales9 路线图
 
-每个里程碑都是一个可运行的切片，按顺序交付。前一个未完成不进入下一个。
+项目进度由 GitHub Issue 与 Project board 管理：<https://github.com/users/FishCat233/projects/8>
 
-## M0 — 可运行的地形 + 移动
+## 交付顺序
 
-- [ ] 自研体素引擎最小可用：chunk 生成 + mesh 合并 + 碰撞
-- [ ] 第三人称角色控制：行走/奔跑/跳跃
-- [ ] 一个生物群系（草原）的地形生成
-- 验收：编辑器内打开场景，角色在地形上跑跳，无编译错误
+按下列 Issue 顺序开发，每个 Issue 都是一个可运行的切片，前一个未完成不进入下一个：
 
-## M1 — 采集 + 背包
+1. [#1 体素引擎基础：chunk 生成、网格合并、碰撞](https://github.com/FishCat233/tales9/issues/1)
+2. [#2 第三人称角色控制](https://github.com/FishCat233/tales9/issues/2)
+3. [#3 草原生物群系地形生成](https://github.com/FishCat233/tales9/issues/3)
+4. [#4 采集系统：工具与材料](https://github.com/FishCat233/tales9/issues/4)
+5. [#5 背包系统](https://github.com/FishCat233/tales9/issues/5)
+6. [#6 合成系统：工作台与配方](https://github.com/FishCat233/tales9/issues/6)
+7. [#7 战斗系统：敌人与掉落](https://github.com/FishCat233/tales9/issues/7)
+8. [#8 装备成长与第二生物群系](https://github.com/FishCat233/tales9/issues/8)
+9. [#9 存档系统](https://github.com/FishCat233/tales9/issues/9)
+10. [#10 打磨与演示场景](https://github.com/FishCat233/tales9/issues/10)
 
-- [ ] 工具（镐/斧）与材料的对应规则
-- [ ] 点击采集：扣除 voxel、掉落 Material
-- [ ] 背包：拾取、查看、数量堆叠
-- 验收：砍一棵树、挖一块石头，材料进背包
+## 验收标准
 
-## M2 — 合成 + 工具
-
-- [ ] Crafting Spot（工作台）交互
-- [ ] 配方表：材料 → 工具/装备
-- [ ] 工具耐久与替换
-- 验收：用采集到的材料在工作台合成木镐/石镐，能装备
-
-## M3 — 战斗 + 敌人 + 掉落
-
-- [ ] 2 种敌人（近战小怪 + 远程或重甲）AI
-- [ ] 剑的挥砍与伤害判定
-- [ ] 击杀掉落材料
-- 验收：能击杀敌人并拾取掉落，受伤与死亡反馈完整
-
-## M4 — 装备成长 + 存档
-
-- [ ] 装备数值（攻击/防御）提升，形成"变强"循环
-- [ ] 第二生物群系（森林）解锁，敌人更强、材料更稀有
-- [ ] 本地存档：玩家状态、背包、地形改动、结构，重开仍在
-- 验收：完整闭环可演示——探索→采集→合成→变强→去更强的区域
-
-## M5 — 打磨
-
-- [ ] 基础 UI 完善（背包、血量、提示）
-- [ ] 光照与后期（URP）调优
-- [ ] 音效、粒子
-- [ ] 演示场景与操作说明
-- 验收：作为面试演示，15 分钟内能展示完整闭环
+每个 Issue 的 body 里写有验收标准，完成该 Issue 时逐条核对，全部满足才可标记为 Done。
 
 ## 明确不做
 
