@@ -6,13 +6,20 @@ namespace Tales9.Player
     public class TestPlayerController : MonoBehaviour
     {
         public float speed = 6f;
+        public float sprintSpeed = 12f;
         public float jumpSpeed = 7f;
         public float gravity = 22f;
         public float respawnY = -20f;
         public Vector3 spawnPoint = new Vector3(8f, 40f, 8f);
 
+        public bool autoStep = true;
+        public float stepHeight = 1.1f;
+
+        private const float VoxelSize = 1f;
+
         private CharacterController _cc;
         private Vector3 _velocity;
+        private bool _stepping;
 
         private void Awake()
         {
@@ -44,8 +51,10 @@ namespace Tales9.Player
                 transform.rotation = Quaternion.Slerp(transform.rotation, look, 12f * Time.deltaTime);
             }
 
-            _velocity.x = move.x * speed;
-            _velocity.z = move.z * speed;
+            bool sprinting = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            float s = sprinting ? sprintSpeed : speed;
+            _velocity.x = move.x * s;
+            _velocity.z = move.z * s;
 
             if (_cc.isGrounded)
             {
@@ -60,13 +69,53 @@ namespace Tales9.Player
                 _velocity.y -= gravity * Time.deltaTime;
             }
 
-            _cc.Move(_velocity * Time.deltaTime);
+            CollisionFlags flags = _cc.Move(_velocity * Time.deltaTime);
+
+            if (autoStep && !_stepping && (flags & CollisionFlags.Sides) != 0)
+            {
+                TryAutoStep(move);
+            }
 
             if (transform.position.y < respawnY)
             {
                 _velocity = Vector3.zero;
                 transform.position = spawnPoint;
             }
+        }
+
+        private void TryAutoStep(Vector3 move)
+        {
+            if (move.sqrMagnitude <= 0.001f || !_cc.isGrounded)
+            {
+                return;
+            }
+
+            float radius = _cc.radius;
+            float probeRadius = radius * 0.8f;
+            float probeOffset = radius + 0.6f;
+            Vector3 pos = transform.position;
+            Vector3 fwd = new Vector3(move.x, 0f, move.z).normalized;
+            float feet = pos.y - _cc.height * 0.5f + _cc.skinWidth;
+            Vector3 probe = pos + fwd * probeOffset;
+
+            bool hasStep = Physics.CheckSphere(probe + Vector3.up * (feet - pos.y + stepHeight * 0.5f), probeRadius);
+            bool headClear = !Physics.CheckCapsule(
+                probe + Vector3.up * (stepHeight + 0.25f),
+                probe + Vector3.up * (stepHeight + _cc.height * 0.75f),
+                probeRadius);
+            if (!hasStep || !headClear)
+            {
+                return;
+            }
+
+            float targetFeet = Mathf.Floor(feet) + VoxelSize;
+            float lift = Mathf.Max(0f, targetFeet - feet);
+
+            _stepping = true;
+            _cc.Move(Vector3.up * lift);
+            _cc.Move(new Vector3(_velocity.x, 0f, _velocity.z) * Time.deltaTime);
+            _stepping = false;
+            _velocity.y = -1f;
         }
     }
 }
