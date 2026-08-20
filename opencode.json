@@ -1,0 +1,19 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "AGENTS.md",
+    "CONTEXT.md",
+    "docs/architecture.md",
+    "docs/roadmap.md"
+  ],
+  "permission": {
+    "bash": {
+      "*": "ask",
+      "ls*": "allow",
+      "pwd*": "allow",
+      "git *": "allow",
+      "*Unity.exe*": "allow",
+      "dotnet*": "ask"
+    }
+  }
+}
