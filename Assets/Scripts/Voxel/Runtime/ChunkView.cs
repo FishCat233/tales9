@@ -60,7 +60,7 @@ namespace Tales9.Voxel.Runtime
             int quadCount = data.QuadCount;
             for (int q = 0; q < quadCount; q++)
             {
-                Rect r = VoxelAtlas.GetUVRect(data.QuadMaterials[q]);
+                Rect r = VoxelAtlas.GetUVRect(data.QuadMaterials[q], data.QuadShades[q]);
                 int v = q * 4;
                 uvs[v] = new Vector2(r.xMin, r.yMin);
                 uvs[v + 1] = new Vector2(r.xMax, r.yMin);

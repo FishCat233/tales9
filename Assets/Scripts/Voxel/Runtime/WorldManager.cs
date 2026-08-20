@@ -13,11 +13,15 @@ namespace Tales9.Voxel.Runtime
         public Material material;
         public int maxMeshesPerFrame = 6;
         public float meshBudgetMs = 6f;
+        public int maxFillsPerFrame = 24;
+        public float fillBudgetMs = 6f;
 
         public WorldData World { get; private set; }
 
         private readonly Dictionary<(int, int), ChunkView> _chunkViews = new Dictionary<(int, int), ChunkView>();
         private readonly Queue<ChunkView> _meshQueue = new Queue<ChunkView>();
+        private readonly Queue<(int, int)> _fillQueue = new Queue<(int, int)>();
+        private readonly HashSet<(int, int)> _fillPending = new HashSet<(int, int)>();
         private Vector2Int _lastCenter;
         private Transform _worldRoot;
 
@@ -54,8 +58,9 @@ namespace Tales9.Voxel.Runtime
             }
 
             _lastCenter = PlayerColumn();
-            FillAreaData(_lastCenter);
-            EnqueueAreaMeshes(_lastCenter);
+            FillSeedArea(_lastCenter);
+            EnqueueAreaFills(_lastCenter);
+            StartCoroutine(FillDrainLoop());
             StartCoroutine(MeshDrainLoop());
         }
 
@@ -65,8 +70,7 @@ namespace Tales9.Voxel.Runtime
             if (center != _lastCenter)
             {
                 _lastCenter = center;
-                FillAreaData(center);
-                EnqueueAreaMeshes(center);
+                ResetFillQueue(center);
                 UnloadFar(center);
             }
         }
@@ -85,32 +89,78 @@ namespace Tales9.Voxel.Runtime
             return list;
         }
 
-        private void FillAreaData(Vector2Int center)
+        private void FillSeedArea(Vector2Int center)
         {
-            foreach (Vector2Int col in BuildColumnList(center))
+            for (int dx = -1; dx <= 1; dx++)
             {
-                if (!World.IsChunkLoaded(col.x, col.y))
+                for (int dz = -1; dz <= 1; dz++)
                 {
-                    World.Generator.FillChunk(World, col.x, col.y);
+                    int cx = center.x + dx;
+                    int cz = center.y + dz;
+                    if (!World.IsChunkLoaded(cx, cz))
+                    {
+                        World.Generator.FillChunk(World, cx, cz);
+                        CreateChunkView(cx, cz);
+                    }
                 }
             }
         }
 
-        private void EnqueueAreaMeshes(Vector2Int center)
+        private void EnqueueAreaFills(Vector2Int center)
         {
-            var added = new HashSet<(int, int)>();
             foreach (Vector2Int col in BuildColumnList(center))
             {
-                if (!_chunkViews.ContainsKey((col.x, col.y)))
-                {
-                    CreateChunkView(col.x, col.y);
-                    added.Add((col.x, col.y));
-                }
+                EnqueueFill(col.x, col.y);
             }
+        }
 
-            foreach ((int, int) key in added)
+        private void EnqueueFill(int cx, int cz)
+        {
+            if (World.IsChunkLoaded(cx, cz) || _chunkViews.ContainsKey((cx, cz)))
             {
-                EnqueueNeighborRemesh(key.Item1, key.Item2, added);
+                return;
+            }
+            if (_fillPending.Add((cx, cz)))
+            {
+                _fillQueue.Enqueue((cx, cz));
+            }
+        }
+
+        private void ResetFillQueue(Vector2Int center)
+        {
+            _fillQueue.Clear();
+            _fillPending.Clear();
+            EnqueueAreaFills(center);
+        }
+
+        private bool IsWithinView(int cx, int cz)
+        {
+            return Mathf.Abs(cx - _lastCenter.x) <= viewDistance && Mathf.Abs(cz - _lastCenter.y) <= viewDistance;
+        }
+
+        private IEnumerator FillDrainLoop()
+        {
+            var sw = new Stopwatch();
+            while (true)
+            {
+                if (_fillQueue.Count > 0)
+                {
+                    sw.Restart();
+                    int processed = 0;
+                    while (_fillQueue.Count > 0 && processed < maxFillsPerFrame && sw.ElapsedMilliseconds < fillBudgetMs)
+                    {
+                        (int cx, int cz) = _fillQueue.Dequeue();
+                        _fillPending.Remove((cx, cz));
+                        if (World.IsChunkLoaded(cx, cz) || !IsWithinView(cx, cz))
+                        {
+                            continue;
+                        }
+                        World.Generator.FillChunk(World, cx, cz);
+                        CreateChunkView(cx, cz);
+                        processed++;
+                    }
+                }
+                yield return null;
             }
         }
 
@@ -126,22 +176,19 @@ namespace Tales9.Voxel.Runtime
 
             _chunkViews[(cx, cz)] = view;
             EnqueueRemesh(view);
+            EnqueueNeighborRemesh(cx, cz);
         }
 
-        private void EnqueueNeighborRemesh(int cx, int cz, HashSet<(int, int)> added)
+        private void EnqueueNeighborRemesh(int cx, int cz)
         {
-            TryEnqueueNeighborRemesh(cx + 1, cz, added);
-            TryEnqueueNeighborRemesh(cx - 1, cz, added);
-            TryEnqueueNeighborRemesh(cx, cz + 1, added);
-            TryEnqueueNeighborRemesh(cx, cz - 1, added);
+            TryEnqueueNeighborRemesh(cx + 1, cz);
+            TryEnqueueNeighborRemesh(cx - 1, cz);
+            TryEnqueueNeighborRemesh(cx, cz + 1);
+            TryEnqueueNeighborRemesh(cx, cz - 1);
         }
 
-        private void TryEnqueueNeighborRemesh(int cx, int cz, HashSet<(int, int)> added)
+        private void TryEnqueueNeighborRemesh(int cx, int cz)
         {
-            if (added != null && added.Contains((cx, cz)))
-            {
-                return;
-            }
             if (_chunkViews.TryGetValue((cx, cz), out ChunkView view))
             {
                 EnqueueRemesh(view);
@@ -172,7 +219,7 @@ namespace Tales9.Voxel.Runtime
 
             foreach ((int, int) key in toRemove)
             {
-                EnqueueNeighborRemesh(key.Item1, key.Item2, null);
+                EnqueueNeighborRemesh(key.Item1, key.Item2);
             }
         }
 
@@ -214,6 +261,31 @@ namespace Tales9.Voxel.Runtime
             return new Vector2Int(Mathf.FloorToInt(p.x / ChunkData.Size), Mathf.FloorToInt(p.z / ChunkData.Size));
         }
 
+        private int FindLandColumn(ref int x, ref int z)
+        {
+            for (int r = 0; r <= 48; r++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    for (int dz = -r; dz <= r; dz++)
+                    {
+                        if (Mathf.Abs(dx) != r && Mathf.Abs(dz) != r)
+                        {
+                            continue;
+                        }
+                        int h = World.Generator.GetSurfaceHeight(x + dx, z + dz);
+                        if (h > TerrainGenerator.SeaLevel)
+                        {
+                            x += dx;
+                            z += dz;
+                            return h;
+                        }
+                    }
+                }
+            }
+            return World.Generator.GetSurfaceHeight(x, z);
+        }
+
         private static Transform FindPlayer()
         {
             GameObject go = GameObject.FindGameObjectWithTag(PlayerTag);
@@ -224,7 +296,7 @@ namespace Tales9.Voxel.Runtime
         {
             int sx = 8;
             int sz = 8;
-            int h = World.Generator.GetSurfaceHeight(sx, sz);
+            int h = FindLandColumn(ref sx, ref sz);
 
             var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             go.name = "Player";
@@ -233,7 +305,8 @@ namespace Tales9.Voxel.Runtime
 
             Object.Destroy(go.GetComponent<Collider>());
             go.AddComponent<CharacterController>();
-            go.AddComponent<Tales9.Player.TestPlayerController>();
+            var controller = go.AddComponent<Tales9.Player.TestPlayerController>();
+            controller.spawnPoint = new Vector3(sx, h + 3f, sz);
 
             MeshRenderer renderer = go.GetComponent<MeshRenderer>();
             if (renderer != null)

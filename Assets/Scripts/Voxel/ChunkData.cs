@@ -3,7 +3,7 @@ namespace Tales9.Voxel
     public sealed class ChunkData
     {
         public const int Size = 16;
-        public const int Height = 64;
+        public const int Height = 256;
         public const int Slice = Size * Height;
 
         public readonly int X;

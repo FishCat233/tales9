@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Tales9.Voxel.Runtime;
 
 namespace Tales9.Voxel
 {
@@ -9,6 +10,7 @@ namespace Tales9.Voxel
             var positions = new List<float>(16384);
             var triangles = new List<int>(16384);
             var materials = new List<byte>(4096);
+            var shades = new List<byte>(4096);
 
             for (int axis = 0; axis < 3; axis++)
             {
@@ -23,7 +25,7 @@ namespace Tales9.Voxel
                     byte[] mask = new byte[uSize * vSize];
                     bool[] dir = new bool[uSize * vSize];
                     BuildMask(world, chunk, axis, uAxis, vAxis, uSize, vSize, b, mask, dir);
-                    EmitPlane(chunk, axis, uAxis, vAxis, b, uSize, vSize, mask, dir, positions, triangles, materials);
+                    EmitPlane(chunk, axis, uAxis, vAxis, b, uSize, vSize, mask, dir, positions, triangles, materials, shades);
                 }
             }
 
@@ -31,7 +33,8 @@ namespace Tales9.Voxel
             {
                 Positions = positions.ToArray(),
                 Triangles = triangles.ToArray(),
-                QuadMaterials = materials.ToArray()
+                QuadMaterials = materials.ToArray(),
+                QuadShades = shades.ToArray()
             };
         }
 
@@ -69,11 +72,15 @@ namespace Tales9.Voxel
             int x = CoordX(axis, uAxis, vAxis, a, u, v);
             int y = CoordY(axis, uAxis, vAxis, a, u, v);
             int z = CoordZ(axis, uAxis, vAxis, a, u, v);
+            if (x >= 0 && x < ChunkData.Size && y >= 0 && y < ChunkData.Height && z >= 0 && z < ChunkData.Size)
+            {
+                return chunk.Get(x, y, z);
+            }
             return world.GetVoxel(chunk.X * ChunkData.Size + x, y, chunk.Z * ChunkData.Size + z);
         }
 
         private static void EmitPlane(ChunkData chunk, int axis, int uAxis, int vAxis, int b, int uSize, int vSize,
-            byte[] mask, bool[] dir, List<float> positions, List<int> triangles, List<byte> materials)
+            byte[] mask, bool[] dir, List<float> positions, List<int> triangles, List<byte> materials, List<byte> shades)
         {
             for (int v = 0; v < vSize; v++)
             {
@@ -119,13 +126,13 @@ namespace Tales9.Voxel
                         }
                     }
 
-                    EmitQuad(chunk, axis, uAxis, vAxis, b, u, v, w, h, d, m, positions, triangles, materials);
+                    EmitQuad(chunk, axis, uAxis, vAxis, b, u, v, w, h, d, m, positions, triangles, materials, shades);
                 }
             }
         }
 
         private static void EmitQuad(ChunkData chunk, int axis, int uAxis, int vAxis, int b, int u, int v, int w, int h,
-            bool plusDir, byte material, List<float> positions, List<int> triangles, List<byte> materials)
+            bool plusDir, byte material, List<float> positions, List<int> triangles, List<byte> materials, List<byte> shades)
         {
             int baseVertex = positions.Count / 3;
 
@@ -163,6 +170,7 @@ namespace Tales9.Voxel
             }
 
             materials.Add(material);
+            shades.Add(VoxelAtlas.FaceShade(axis, plusDir));
         }
 
         private static void ToLocal(int axis, int uAxis, int vAxis, int a, int u, int v, out float x, out float y, out float z)

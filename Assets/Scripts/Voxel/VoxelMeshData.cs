@@ -5,6 +5,7 @@ namespace Tales9.Voxel
         public float[] Positions;
         public int[] Triangles;
         public byte[] QuadMaterials;
+        public byte[] QuadShades;
 
         public int VertexCount
         {
