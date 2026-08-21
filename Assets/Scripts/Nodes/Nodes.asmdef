@@ -1,0 +1,17 @@
+{
+    "name": "Nodes",
+    "rootNamespace": "Tales9.Nodes",
+    "references": [
+        "Items",
+        "Voxel"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
