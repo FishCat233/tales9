@@ -2,6 +2,8 @@
 
 项目进度由 GitHub Issue 与 Project board 管理：<https://github.com/users/FishCat233/projects/8>
 
+> 方向调整：2026-08-21 起，项目向 Cube World 式收敛（细体素、节点交互、技能战斗），见 [ADR 0003](./adr/0003-cube-world-style-voxel-world.md)。已完成 Issue 的对应代码按新方向改造。
+
 ## 交付顺序
 
 按下列 Issue 顺序开发，每个 Issue 都是一个可运行的切片，前一个未完成不进入下一个：
