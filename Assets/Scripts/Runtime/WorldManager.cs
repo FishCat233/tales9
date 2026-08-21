@@ -11,15 +11,16 @@ namespace Tales9.Voxel.Runtime
         public int viewDistance = 5;
         public Transform player;
         public Material material;
-        public int maxMeshesPerFrame = 6;
+        public int maxMeshesPerFrame = 2;
         public float meshBudgetMs = 6f;
-        public int maxFillsPerFrame = 24;
+        public int maxFillsPerFrame = 8;
         public float fillBudgetMs = 6f;
 
         public WorldData World { get; private set; }
 
         private readonly Dictionary<(int, int), ChunkView> _chunkViews = new Dictionary<(int, int), ChunkView>();
         private readonly Queue<ChunkView> _meshQueue = new Queue<ChunkView>();
+        private readonly HashSet<ChunkView> _meshPending = new HashSet<ChunkView>();
         private readonly Queue<(int, int)> _fillQueue = new Queue<(int, int)>();
         private readonly HashSet<(int, int)> _fillPending = new HashSet<(int, int)>();
         private Vector2Int _lastCenter;
@@ -168,11 +169,12 @@ namespace Tales9.Voxel.Runtime
         {
             var go = new GameObject($"Chunk ({cx},{cz})");
             go.transform.SetParent(_worldRoot, false);
-            go.transform.localPosition = new Vector3(cx * ChunkData.Size, 0f, cz * ChunkData.Size);
+            go.transform.localPosition = new Vector3(cx * ChunkData.WorldSize, 0f, cz * ChunkData.WorldSize);
 
             ChunkView view = go.AddComponent<ChunkView>();
-            view.world = this;
+            view.worldData = World;
             view.chunk = World.GetChunk(cx, cz);
+            view.material = material;
 
             _chunkViews[(cx, cz)] = view;
             EnqueueRemesh(view);
@@ -225,7 +227,10 @@ namespace Tales9.Voxel.Runtime
 
         private void EnqueueRemesh(ChunkView view)
         {
-            _meshQueue.Enqueue(view);
+            if (_meshPending.Add(view))
+            {
+                _meshQueue.Enqueue(view);
+            }
         }
 
         private IEnumerator MeshDrainLoop()
@@ -240,6 +245,7 @@ namespace Tales9.Voxel.Runtime
                     while (_meshQueue.Count > 0 && processed < maxMeshesPerFrame && sw.ElapsedMilliseconds < meshBudgetMs)
                     {
                         ChunkView view = _meshQueue.Dequeue();
+                        _meshPending.Remove(view);
                         if (view != null)
                         {
                             view.Remesh();
@@ -258,10 +264,10 @@ namespace Tales9.Voxel.Runtime
                 return Vector2Int.zero;
             }
             Vector3 p = player.position;
-            return new Vector2Int(Mathf.FloorToInt(p.x / ChunkData.Size), Mathf.FloorToInt(p.z / ChunkData.Size));
+            return new Vector2Int(Mathf.FloorToInt(p.x / ChunkData.WorldSize), Mathf.FloorToInt(p.z / ChunkData.WorldSize));
         }
 
-        private int FindLandColumn(ref int x, ref int z)
+        private float FindLandColumn(ref int x, ref int z)
         {
             for (int r = 0; r <= 48; r++)
             {
@@ -273,7 +279,7 @@ namespace Tales9.Voxel.Runtime
                         {
                             continue;
                         }
-                        int h = World.Generator.GetSurfaceHeight(x + dx, z + dz);
+                        float h = World.Generator.GetSurfaceHeight(x + dx, z + dz);
                         if (h > TerrainGenerator.SeaLevel)
                         {
                             x += dx;
@@ -296,7 +302,7 @@ namespace Tales9.Voxel.Runtime
         {
             int sx = 8;
             int sz = 8;
-            int h = FindLandColumn(ref sx, ref sz);
+            float h = FindLandColumn(ref sx, ref sz);
 
             var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             go.name = "Player";

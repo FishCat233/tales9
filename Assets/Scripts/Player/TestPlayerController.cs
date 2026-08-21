@@ -1,4 +1,5 @@
 using UnityEngine;
+using Tales9.Voxel;
 
 namespace Tales9.Player
 {
@@ -13,9 +14,7 @@ namespace Tales9.Player
         public Vector3 spawnPoint = new Vector3(8f, 40f, 8f);
 
         public bool autoStep = true;
-        public float stepHeight = 1.1f;
-
-        private const float VoxelSize = 1f;
+        public float stepHeight = 0.6f;
 
         private CharacterController _cc;
         private Vector3 _velocity;
@@ -108,7 +107,7 @@ namespace Tales9.Player
                 return;
             }
 
-            float targetFeet = Mathf.Floor(feet) + VoxelSize;
+            float targetFeet = Mathf.Floor(feet * ChunkData.VoxelsPerUnit) / ChunkData.VoxelsPerUnit + ChunkData.VoxelUnit;
             float lift = Mathf.Max(0f, targetFeet - feet);
 
             _stepping = true;

@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Tales9.Voxel
 {
     public sealed class TerrainGenerator
@@ -36,14 +38,14 @@ namespace Tales9.Voxel
             return seed * 7919 + 104729 + slot * 15485863;
         }
 
-        public float Continentalness(int worldX, int worldZ)
+        public float Continentalness(float worldX, float worldZ)
         {
             float n = Noise.Fbm2D(_continentSeed, worldX * ContinentFrequency, worldZ * ContinentFrequency,
                 ContinentOctaves, 2f, 0.5f);
             return n * 2f - 1f;
         }
 
-        public int GetSurfaceHeight(int worldX, int worldZ)
+        public float GetSurfaceHeight(float worldX, float worldZ)
         {
             float c = Continentalness(worldX, worldZ);
             float m = Noise.Fbm2D(_mountainSeed, worldX * MountainFrequency, worldZ * MountainFrequency,
@@ -57,14 +59,14 @@ namespace Tales9.Voxel
             float mountainBoost = MountainBoost(m) * MountainAmplitude;
             float undulation = (e - 0.5f) * ElevationAmplitude + (d - 0.5f) * DetailAmplitude;
 
-            int h = (int)(SeaLevel + terrainBase + mountainBoost + undulation);
-            if (h < 0)
+            float h = SeaLevel + terrainBase + mountainBoost + undulation;
+            if (h < 0f)
             {
-                h = 0;
+                return 0f;
             }
-            else if (h >= ChunkData.Height)
+            if (h >= ChunkData.WorldHeight)
             {
-                h = ChunkData.Height - 1;
+                return ChunkData.WorldHeight - 1f;
             }
             return h;
         }
@@ -95,37 +97,46 @@ namespace Tales9.Voxel
         {
             int baseX = cx * ChunkData.Size;
             int baseZ = cz * ChunkData.Size;
+            int seaGrid = SeaLevel * ChunkData.VoxelsPerUnit;
             for (int lx = 0; lx < ChunkData.Size; lx++)
             {
-                int wx = baseX + lx;
+                float wx = (baseX + lx) * ChunkData.VoxelUnit;
                 for (int lz = 0; lz < ChunkData.Size; lz++)
                 {
-                    int wz = baseZ + lz;
-                    int surface = GetSurfaceHeight(wx, wz);
-                    int top = surface > SeaLevel ? surface : SeaLevel;
-                    for (int ly = 0; ly <= top; ly++)
-                    {
-                        chunk.Set(lx, ly, lz, GetTypeAt(ly, surface));
-                    }
+                    float wz = (baseZ + lz) * ChunkData.VoxelUnit;
+                    FillColumn(chunk, lx, lz, GetSurfaceHeight(wx, wz), seaGrid);
                 }
             }
         }
 
-        private static byte GetTypeAt(int wy, int surface)
+        private static void FillColumn(ChunkData chunk, int lx, int lz, float surface, int seaGrid)
         {
-            if (wy > surface)
+            int surfaceGrid = Mathf.FloorToInt(surface * ChunkData.VoxelsPerUnit);
+            bool watery = surfaceGrid < seaGrid;
+            byte surfaceType = watery ? VoxelType.Sand : VoxelType.Grass;
+            byte subType = watery ? VoxelType.Sand : VoxelType.Dirt;
+
+            int stoneTop = surfaceGrid - 8;
+            for (int ly = 0; ly < stoneTop; ly++)
             {
-                return surface < SeaLevel && wy <= SeaLevel ? VoxelType.Water : VoxelType.Air;
+                chunk.Set(lx, ly, lz, VoxelType.Stone);
             }
-            if (wy == surface)
+
+            int start = stoneTop > 0 ? stoneTop : 0;
+            for (int ly = start; ly < surfaceGrid; ly++)
             {
-                return surface <= SeaLevel ? VoxelType.Sand : VoxelType.Grass;
+                chunk.Set(lx, ly, lz, subType);
             }
-            if (wy > surface - 4)
+
+            chunk.Set(lx, surfaceGrid, lz, surfaceType);
+
+            if (watery)
             {
-                return surface <= SeaLevel ? VoxelType.Sand : VoxelType.Dirt;
+                for (int ly = surfaceGrid + 1; ly <= seaGrid; ly++)
+                {
+                    chunk.Set(lx, ly, lz, VoxelType.Water);
+                }
             }
-            return VoxelType.Stone;
         }
     }
 }

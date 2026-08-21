@@ -113,8 +113,8 @@ namespace Tales9.Voxel.Tests
 
             ChunkData left = world.GetChunk(0, 0);
             ChunkData right = world.GetChunk(1, 0);
-            left.Set(15, 0, 15, VoxelType.Stone);
-            right.Set(0, 0, 15, VoxelType.Stone);
+            left.Set(31, 0, 31, VoxelType.Stone);
+            right.Set(0, 0, 31, VoxelType.Stone);
 
             VoxelMeshData leftData = GreedyMesher.Mesh(world, left);
             VoxelMeshData rightData = GreedyMesher.Mesh(world, right);
@@ -129,7 +129,7 @@ namespace Tales9.Voxel.Tests
             var world = new WorldData(1);
             world.CreateChunk(0, 0);
             ChunkData left = world.GetChunk(0, 0);
-            left.Set(15, 0, 15, VoxelType.Stone);
+            left.Set(31, 0, 31, VoxelType.Stone);
 
             VoxelMeshData data = GreedyMesher.Mesh(world, left);
             Assert.AreEqual(6, data.QuadCount, "邻居未加载时边界面应保留");

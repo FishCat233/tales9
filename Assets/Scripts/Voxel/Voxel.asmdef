@@ -1,9 +1,7 @@
 {
     "name": "Voxel",
     "rootNamespace": "Tales9.Voxel",
-    "references": [
-        "Player"
-    ],
+    "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

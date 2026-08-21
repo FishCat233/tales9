@@ -5,12 +5,22 @@ namespace Tales9.Voxel
 {
     public static class GreedyMesher
     {
+        private static readonly List<float> Positions = new List<float>(16384);
+        private static readonly List<int> Triangles = new List<int>(16384);
+        private static readonly List<byte> Materials = new List<byte>(4096);
+        private static readonly List<byte> Shades = new List<byte>(4096);
+
         public static VoxelMeshData Mesh(WorldData world, ChunkData chunk)
         {
-            var positions = new List<float>(16384);
-            var triangles = new List<int>(16384);
-            var materials = new List<byte>(4096);
-            var shades = new List<byte>(4096);
+            Positions.Clear();
+            Triangles.Clear();
+            Materials.Clear();
+            Shades.Clear();
+
+            ChunkData xPlus = world.GetChunk(chunk.X + 1, chunk.Z);
+            ChunkData xMinus = world.GetChunk(chunk.X - 1, chunk.Z);
+            ChunkData zPlus = world.GetChunk(chunk.X, chunk.Z + 1);
+            ChunkData zMinus = world.GetChunk(chunk.X, chunk.Z - 1);
 
             for (int axis = 0; axis < 3; axis++)
             {
@@ -19,22 +29,22 @@ namespace Tales9.Voxel
                 int axisSize = Size(axis);
                 int uSize = Size(uAxis);
                 int vSize = Size(vAxis);
+                byte[] mask = new byte[uSize * vSize];
+                bool[] dir = new bool[uSize * vSize];
 
                 for (int b = 0; b <= axisSize; b++)
                 {
-                    byte[] mask = new byte[uSize * vSize];
-                    bool[] dir = new bool[uSize * vSize];
-                    BuildMask(world, chunk, axis, uAxis, vAxis, uSize, vSize, b, mask, dir);
-                    EmitPlane(chunk, axis, uAxis, vAxis, b, uSize, vSize, mask, dir, positions, triangles, materials, shades);
+                    BuildMask(world, chunk, xPlus, xMinus, zPlus, zMinus, axis, uAxis, vAxis, uSize, vSize, b, mask, dir);
+                    EmitPlane(chunk, axis, uAxis, vAxis, b, uSize, vSize, mask, dir, Positions, Triangles, Materials, Shades);
                 }
             }
 
             return new VoxelMeshData
             {
-                Positions = positions.ToArray(),
-                Triangles = triangles.ToArray(),
-                QuadMaterials = materials.ToArray(),
-                QuadShades = shades.ToArray()
+                Positions = Positions.ToArray(),
+                Triangles = Triangles.ToArray(),
+                QuadMaterials = Materials.ToArray(),
+                QuadShades = Shades.ToArray()
             };
         }
 
@@ -43,15 +53,16 @@ namespace Tales9.Voxel
             return axis == 1 ? ChunkData.Height : ChunkData.Size;
         }
 
-        private static void BuildMask(WorldData world, ChunkData chunk, int axis, int uAxis, int vAxis, int uSize, int vSize,
+        private static void BuildMask(WorldData world, ChunkData chunk, ChunkData xPlus, ChunkData xMinus,
+            ChunkData zPlus, ChunkData zMinus, int axis, int uAxis, int vAxis, int uSize, int vSize,
             int b, byte[] mask, bool[] dir)
         {
             for (int u = 0; u < uSize; u++)
             {
                 for (int v = 0; v < vSize; v++)
                 {
-                    byte behind = GetVoxelAt(world, chunk, axis, uAxis, vAxis, b - 1, u, v);
-                    byte front = GetVoxelAt(world, chunk, axis, uAxis, vAxis, b, u, v);
+                    byte behind = GetVoxelAt(world, chunk, xPlus, xMinus, zPlus, zMinus, axis, uAxis, vAxis, b - 1, u, v);
+                    byte front = GetVoxelAt(world, chunk, xPlus, xMinus, zPlus, zMinus, axis, uAxis, vAxis, b, u, v);
                     int idx = u + v * uSize;
                     if (VoxelType.IsSolid(behind) && !VoxelType.IsSolid(front))
                     {
@@ -63,11 +74,16 @@ namespace Tales9.Voxel
                         mask[idx] = front;
                         dir[idx] = false;
                     }
+                    else
+                    {
+                        mask[idx] = 0;
+                    }
                 }
             }
         }
 
-        private static byte GetVoxelAt(WorldData world, ChunkData chunk, int axis, int uAxis, int vAxis, int a, int u, int v)
+        private static byte GetVoxelAt(WorldData world, ChunkData chunk, ChunkData xPlus, ChunkData xMinus,
+            ChunkData zPlus, ChunkData zMinus, int axis, int uAxis, int vAxis, int a, int u, int v)
         {
             int x = CoordX(axis, uAxis, vAxis, a, u, v);
             int y = CoordY(axis, uAxis, vAxis, a, u, v);
@@ -76,7 +92,41 @@ namespace Tales9.Voxel
             {
                 return chunk.Get(x, y, z);
             }
-            return world.GetVoxel(chunk.X * ChunkData.Size + x, y, chunk.Z * ChunkData.Size + z);
+            if (y < 0 || y >= ChunkData.Height)
+            {
+                return VoxelType.Air;
+            }
+            ChunkData neighbor;
+            int lx, lz;
+            if (x < 0)
+            {
+                neighbor = xMinus;
+                lx = x + ChunkData.Size;
+                lz = z;
+            }
+            else if (x >= ChunkData.Size)
+            {
+                neighbor = xPlus;
+                lx = x - ChunkData.Size;
+                lz = z;
+            }
+            else if (z < 0)
+            {
+                neighbor = zMinus;
+                lx = x;
+                lz = z + ChunkData.Size;
+            }
+            else
+            {
+                neighbor = zPlus;
+                lx = x;
+                lz = z - ChunkData.Size;
+            }
+            if (neighbor == null)
+            {
+                return VoxelType.Air;
+            }
+            return neighbor.Get(lx, y, lz);
         }
 
         private static void EmitPlane(ChunkData chunk, int axis, int uAxis, int vAxis, int b, int uSize, int vSize,

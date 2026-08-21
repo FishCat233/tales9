@@ -2,8 +2,12 @@ namespace Tales9.Voxel
 {
     public sealed class ChunkData
     {
-        public const int Size = 16;
-        public const int Height = 256;
+        public const int VoxelsPerUnit = 2;
+        public const float VoxelUnit = 0.5f;
+        public const int Size = 32;
+        public const int Height = 512;
+        public const float WorldSize = Size * VoxelUnit;
+        public const float WorldHeight = Height * VoxelUnit;
         public const int Slice = Size * Height;
 
         public readonly int X;

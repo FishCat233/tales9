@@ -35,20 +35,20 @@ namespace Tales9.Voxel.Tests
             world.CreateChunk(0, 0);
             world.CreateChunk(1, 0);
 
-            world.GetChunk(0, 0).Set(15, 0, 0, VoxelType.Stone);
+            world.GetChunk(0, 0).Set(31, 0, 0, VoxelType.Stone);
             world.GetChunk(1, 0).Set(0, 0, 0, VoxelType.Dirt);
 
-            Assert.AreEqual(VoxelType.Stone, world.GetVoxel(15, 0, 0));
-            Assert.AreEqual(VoxelType.Dirt, world.GetVoxel(16, 0, 0));
+            Assert.AreEqual(VoxelType.Stone, world.GetVoxel(31, 0, 0));
+            Assert.AreEqual(VoxelType.Dirt, world.GetVoxel(32, 0, 0));
         }
 
         [Test]
         public void FloorDiv_NegativeCoords()
         {
             Assert.AreEqual(-1, WorldData.FloorDiv(-1, ChunkData.Size));
-            Assert.AreEqual(-1, WorldData.FloorDiv(-16, ChunkData.Size));
-            Assert.AreEqual(0, WorldData.FloorDiv(15, ChunkData.Size));
-            Assert.AreEqual(1, WorldData.FloorDiv(16, ChunkData.Size));
+            Assert.AreEqual(-1, WorldData.FloorDiv(-32, ChunkData.Size));
+            Assert.AreEqual(0, WorldData.FloorDiv(31, ChunkData.Size));
+            Assert.AreEqual(1, WorldData.FloorDiv(32, ChunkData.Size));
         }
 
         [Test]

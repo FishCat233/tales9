@@ -4,13 +4,13 @@ namespace Tales9.Voxel.Tests
 {
     public class TerrainGeneratorTests
     {
-        private static (int, int) FindColumn(TerrainGenerator gen, System.Func<int, bool> predicate)
+        private static (int, int) FindColumn(TerrainGenerator gen, System.Func<float, bool> predicate)
         {
             for (int x = -256; x <= 256; x += 2)
             {
                 for (int z = -256; z <= 256; z += 2)
                 {
-                    int h = gen.GetSurfaceHeight(x, z);
+                    float h = gen.GetSurfaceHeight(x, z);
                     if (predicate(h))
                     {
                         return (x, z);
@@ -29,7 +29,7 @@ namespace Tales9.Voxel.Tests
             {
                 for (int z = -50; z <= 50; z += 7)
                 {
-                    Assert.AreEqual(a.GetSurfaceHeight(x, z), b.GetSurfaceHeight(x, z));
+                    Assert.That(a.GetSurfaceHeight(x, z), Is.EqualTo(b.GetSurfaceHeight(x, z)).Within(1e-6f));
                 }
             }
         }
@@ -61,8 +61,8 @@ namespace Tales9.Voxel.Tests
             {
                 for (int z = -256; z <= 256; z += 3)
                 {
-                    int h = gen.GetSurfaceHeight(x, z);
-                    Assert.That(h, Is.GreaterThanOrEqualTo(0).And.LessThan(ChunkData.Height), $"surface at ({x},{z}) = {h}");
+                    float h = gen.GetSurfaceHeight(x, z);
+                    Assert.That(h, Is.GreaterThanOrEqualTo(0).And.LessThan(ChunkData.WorldHeight), $"surface at ({x},{z}) = {h}");
                 }
             }
         }
@@ -111,24 +111,28 @@ namespace Tales9.Voxel.Tests
             Assert.That(x, Is.Not.EqualTo(int.MinValue), "测试范围内应存在海洋柱体");
 
             var world = new WorldData(42);
-            world.Generator.FillChunk(world, WorldData.FloorDiv(x, ChunkData.Size), WorldData.FloorDiv(z, ChunkData.Size));
+            world.Generator.FillChunk(world,
+                WorldData.FloorDiv(x * ChunkData.VoxelsPerUnit, ChunkData.Size),
+                WorldData.FloorDiv(z * ChunkData.VoxelsPerUnit, ChunkData.Size));
 
-            int surface = gen.GetSurfaceHeight(x, z);
+            float surface = gen.GetSurfaceHeight(x, z);
             Assert.Less(surface, TerrainGenerator.SeaLevel, $"({x},{z}) 应为水下柱体");
 
+            int surfaceGrid = (int)(surface * ChunkData.VoxelsPerUnit);
+            int seaGrid = TerrainGenerator.SeaLevel * ChunkData.VoxelsPerUnit;
             for (int wy = 0; wy < ChunkData.Height; wy++)
             {
-                byte actual = world.GetVoxel(x, wy, z);
+                byte actual = world.GetVoxel(x * ChunkData.VoxelsPerUnit, wy, z * ChunkData.VoxelsPerUnit);
                 byte expected;
-                if (wy > surface && wy <= TerrainGenerator.SeaLevel)
+                if (wy > surfaceGrid && wy <= seaGrid)
                 {
                     expected = VoxelType.Water;
                 }
-                else if (wy == surface || (wy < surface && wy > surface - 4))
+                else if (wy == surfaceGrid || (wy < surfaceGrid && wy >= surfaceGrid - 8))
                 {
                     expected = VoxelType.Sand;
                 }
-                else if (wy < surface)
+                else if (wy < surfaceGrid)
                 {
                     expected = VoxelType.Stone;
                 }
@@ -148,18 +152,21 @@ namespace Tales9.Voxel.Tests
             Assert.That(x, Is.Not.EqualTo(int.MinValue), "测试范围内应存在大陆柱体");
 
             var world = new WorldData(42);
-            world.Generator.FillChunk(world, WorldData.FloorDiv(x, ChunkData.Size), WorldData.FloorDiv(z, ChunkData.Size));
+            world.Generator.FillChunk(world,
+                WorldData.FloorDiv(x * ChunkData.VoxelsPerUnit, ChunkData.Size),
+                WorldData.FloorDiv(z * ChunkData.VoxelsPerUnit, ChunkData.Size));
 
-            int surface = gen.GetSurfaceHeight(x, z);
+            float surface = gen.GetSurfaceHeight(x, z);
             Assert.Greater(surface, TerrainGenerator.SeaLevel, $"({x},{z}) 应为大陆柱体");
 
+            int surfaceGrid = (int)(surface * ChunkData.VoxelsPerUnit);
             for (int wy = 0; wy < ChunkData.Height; wy++)
             {
-                byte voxel = world.GetVoxel(x, wy, z);
+                byte voxel = world.GetVoxel(x * ChunkData.VoxelsPerUnit, wy, z * ChunkData.VoxelsPerUnit);
                 Assert.AreNotEqual(VoxelType.Water, voxel, $"大陆柱体 ({x},{z}) 不应有水，wy={wy}");
-                byte expected = wy > surface ? VoxelType.Air
-                    : wy == surface ? VoxelType.Grass
-                    : wy > surface - 4 ? VoxelType.Dirt
+                byte expected = wy > surfaceGrid ? VoxelType.Air
+                    : wy == surfaceGrid ? VoxelType.Grass
+                    : wy >= surfaceGrid - 8 ? VoxelType.Dirt
                     : VoxelType.Stone;
                 Assert.AreEqual(expected, voxel, $"wy={wy}");
             }
